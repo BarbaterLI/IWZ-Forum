@@ -113,7 +113,7 @@
                 <!-- 帖子标签页 -->
                 <div class="tab-pane fade show active" id="posts" role="tabpanel">
                     {% if posts %}
-                        {% for post in posts[:10] %}
+                        {% for post in posts %}
                         <div class="post-card mb-3">
                             <h5><a href="{{ url_for('main.post_detail', post_id=post.id) }}" class="text-decoration-none">{{ post.title }}</a></h5>
                             <div class="post-meta">
@@ -134,6 +134,11 @@
                             </div>
                         </div>
                         {% endfor %}
+                        
+                        <!-- 分页 -->
+                        {% if pagination %}
+                            {{ render_pagination(pagination, 'main.user_detail', user_id=user.id) }}
+                        {% endif %}
                     {% else %}
                         <div class="post-card text-center">
                             <p class="text-muted mb-0">该用户还没有发表过帖子</p>

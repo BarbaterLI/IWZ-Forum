@@ -44,6 +44,11 @@
                 </div>
             </div>
             {% endfor %}
+            
+            <!-- 分页 -->
+            {% if pagination %}
+                {{ render_pagination(pagination, 'main.category_detail', category_id=category.id) }}
+            {% endif %}
         {% else %}
             <div class="post-card text-center">
                 <i class="fas fa-inbox fa-2x text-muted mb-3"></i>

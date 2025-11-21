@@ -15,3 +15,6 @@ class Config:
     # 调试模式配置
     DEBUG = os.environ.get('FLASK_DEBUG', 'False').lower() == 'true'
     DEBUG_EXTREME_LOGGING = os.environ.get('DEBUG_EXTREME_LOGGING', 'False').lower() == 'true'
+    # 缓存配置
+    CACHE_TYPE = "SimpleCache"  # 使用简单内存缓存
+    CACHE_DEFAULT_TIMEOUT = 300  # 默认缓存5分钟
