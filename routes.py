@@ -1,5 +1,6 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app
 from flask_login import login_user, logout_user, login_required, current_user
+from flask_caching import Cache
 from extensions import db
 from models import User, Category, Post, Comment, Attachment
 from werkzeug.utils import secure_filename
@@ -7,24 +8,76 @@ from werkzeug.exceptions import RequestEntityTooLarge
 import os
 import markdown
 import bleach
+from sqlalchemy import func
+
+def update_view_count_async(post_id):
+    """异步更新帖子浏览量，避免阻塞请求响应"""
+    import threading
+    def update_view_count():
+        try:
+            # 创建新的应用上下文用于更新浏览量
+            from app import create_app
+            app = create_app()
+            with app.app_context():
+                from extensions import db
+                from models import Post
+                # 使用原生命令直接更新，避免加载整个对象
+                from sqlalchemy import text
+                db.session.execute(
+                    text("UPDATE post SET view_count = view_count + 1 WHERE id = :post_id"),
+                    {"post_id": post_id}
+                )
+                db.session.commit()
+        except Exception as e:
+            print(f"更新浏览量失败: {str(e)}")
+    
+    # 启动异步更新线程
+    view_thread = threading.Thread(target=update_view_count)
+    view_thread.daemon = True
+    view_thread.start()
 
 # 创建蓝图
 bp = Blueprint('main', __name__)
 
+# 从蓝图获取缓存实例
+cache = bp.cache if hasattr(bp, 'cache') else None
+
 # 首页
 @bp.route('/')
 def index():
-    posts = Post.query.order_by(Post.created_at.desc()).limit(10).all()
-    categories = Category.query.all()
-    post_count = Post.query.count()
-    comment_count = Comment.query.count()
-    user_count = User.query.count()
-    category_count = Category.query.count()
-    active_users = User.query.order_by(User.last_seen.desc()).limit(12).all()
-    return render_template('index.html', posts=posts, categories=categories, 
+    # 使用缓存优化首页加载
+    cache_key = f"index_page_{request.args.get('page', 1)}"
+    cached_result = cache.get(cache_key) if cache else None
+    
+    if cached_result:
+        posts, pagination, post_count, comment_count, user_count, category_count, active_users, essence_posts = cached_result
+    else:
+        # 使用分页和缓存友好的查询方式
+        page = request.args.get('page', 1, type=int)
+        posts = Post.query.options(db.joinedload(Post.author), db.joinedload(Post.category)) \
+            .order_by(Post.created_at.desc()).paginate(page=page, per_page=10, error_out=False)
+        
+        # 只在需要时获取统计信息（可以考虑缓存）
+        from sqlalchemy import func
+        post_count = db.session.query(func.count(Post.id)).scalar()
+        comment_count = db.session.query(func.count(Comment.id)).scalar()
+        user_count = db.session.query(func.count(User.id)).scalar()
+        category_count = db.session.query(func.count(Category.id)).scalar()
+        
+        # 获取活跃用户，限制查询字段以提高性能
+        active_users = User.query.order_by(User.last_seen.desc()).limit(12).all()
+        
+        # 获取精华帖
+        essence_posts = Post.query.filter_by(is_essence=True).order_by(Post.created_at.desc()).limit(5).all()
+        
+        # 缓存结果5分钟
+        if cache:
+            cache.set(cache_key, (posts.items, posts, post_count, comment_count, user_count, category_count, active_users, essence_posts), timeout=300)
+    
+    return render_template('index.html', posts=posts.items, pagination=posts, 
                           post_count=post_count, comment_count=comment_count, 
                           user_count=user_count, category_count=category_count,
-                          active_users=active_users)
+                          active_users=active_users, essence_posts=essence_posts)
 
 # 用户注册
 @bp.route('/register', methods=['GET', 'POST'])
@@ -87,27 +140,46 @@ def categories():
 # 版块详情
 @bp.route('/category/<int:category_id>')
 def category_detail(category_id):
-    category = Category.query.get_or_404(category_id)
-    posts = Post.query.filter_by(category_id=category_id).order_by(Post.created_at.desc()).all()
-    # 获取所有版块（用于侧边栏）
-    all_categories = Category.query.all()
-    return render_template('category_detail.html', category=category, posts=posts, all_categories=all_categories)
+    # 使用缓存优化版块详情页加载
+    cache_key = f"category_detail_{category_id}_{request.args.get('page', 1)}"
+    cached_result = cache.get(cache_key) if cache else None
+    
+    if cached_result:
+        category, posts, pagination, all_categories = cached_result
+    else:
+        category = Category.query.get_or_404(category_id)
+        page = request.args.get('page', 1, type=int)
+        posts = Post.query.filter_by(category_id=category_id).options(
+            db.joinedload(Post.author)
+        ).order_by(Post.created_at.desc()).paginate(page=page, per_page=15, error_out=False)
+        # 获取所有版块（用于侧边栏）
+        all_categories = Category.query.all()
+        
+        # 缓存结果5分钟
+        if cache:
+            cache.set(cache_key, (category, posts.items, posts, all_categories), timeout=300)
+    
+    return render_template('category_detail.html', category=category, posts=posts.items, 
+                          pagination=posts, all_categories=all_categories)
 
 # 帖子详情
 @bp.route('/post/<post_id>')
 def post_detail(post_id):
-    post = Post.query.get_or_404(post_id)
-    # 增加浏览量
-    post.view_count += 1
-    db.session.commit()
+    post = Post.query.options(db.joinedload(Post.author), db.joinedload(Post.category)).get_or_404(post_id)
+    
+    # 使用延迟更新浏览量，避免每次访问都更新数据库
+    update_view_count_async(post_id)
+    
+    # 获取评论，使用预加载优化查询
+    comments = Comment.query.options(db.joinedload(Comment.author)).filter_by(post_id=post_id).order_by(Comment.created_at.asc()).all()
     
     # 获取相关帖子
     related_posts = Post.query.filter(
         Post.category_id == post.category_id, 
-        Post.id != post.id
+        Post.id != post_id
     ).order_by(Post.created_at.desc()).limit(5).all()
     
-    return render_template('post_detail.html', post=post, related_posts=related_posts)
+    return render_template('post_detail.html', post=post, comments=comments, related_posts=related_posts)
 
 # 发帖
 @bp.route('/create_post', methods=['GET', 'POST'])
@@ -130,6 +202,12 @@ def create_post():
             
             if not category_id:
                 flash('请选择版块')
+                return redirect(url_for('main.create_post'))
+            
+            # 验证分类ID是否存在
+            category = Category.query.get(category_id)
+            if not category:
+                flash('选择的版块不存在')
                 return redirect(url_for('main.create_post'))
             
             # 处理Markdown内容
@@ -162,18 +240,19 @@ def create_post():
                             flash('文件大小不能超过10MB')
                             return redirect(url_for('main.create_post'))
                         
-                        # 保存文件
-                        filename = secure_filename(file.filename)
+                        # 生成唯一文件名避免冲突
+                        file_ext = os.path.splitext(secure_filename(file.filename))[1]
+                        unique_filename = f"{post.id}{file_ext}"
                         upload_folder = current_app.config.get('UPLOAD_FOLDER', os.path.join(current_app.root_path, 'uploads'))
                         if not os.path.exists(upload_folder):
                             os.makedirs(upload_folder)
                         
-                        file_path = os.path.join(upload_folder, filename)
+                        file_path = os.path.join(upload_folder, unique_filename)
                         file.save(file_path)
                         
                         # 保存文件信息到数据库
                         attachment = Attachment(
-                            filename=filename,
+                            filename=unique_filename,
                             file_path=file_path,
                             file_size=file_length,
                             file_type=file.content_type or 'unknown',
@@ -192,6 +271,10 @@ def create_post():
             
             flash('帖子发布成功')
             return redirect(url_for('main.post_detail', post_id=post.id))
+        except ValueError:
+            db.session.rollback()
+            flash('无效的分类ID')
+            return redirect(url_for('main.create_post'))
         except Exception as e:
             db.session.rollback()
             flash(f'发帖失败: {str(e)}')
@@ -321,8 +404,11 @@ def edit_profile():
 @bp.route('/user/<int:user_id>')
 def user_detail(user_id):
     user = User.query.get_or_404(user_id)
-    posts = Post.query.filter_by(user_id=user_id).order_by(Post.created_at.desc()).all()
-    return render_template('user_detail.html', user=user, posts=posts)
+    page = request.args.get('page', 1, type=int)
+    posts = Post.query.filter_by(user_id=user_id).options(
+        db.joinedload(Post.category)
+    ).order_by(Post.created_at.desc()).paginate(page=page, per_page=10, error_out=False)
+    return render_template('user_detail.html', user=user, posts=posts.items, pagination=posts)
 
 # 下载附件
 @bp.route('/attachment/<int:attachment_id>')

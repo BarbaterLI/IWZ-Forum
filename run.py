@@ -1,10 +1,11 @@
 import sys
 from waitress import serve
 from app import create_app
+from config import Config
 
 def main():
     # 检查是否启用调试模式
-    debug_mode = '-debug' in sys.argv
+    debug_mode = '-debug' in sys.argv or Config.DEBUG
     
     app = create_app()
     

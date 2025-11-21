@@ -35,14 +35,14 @@ post_favorites = db.Table('post_favorites',
     db.Column('post_id', db.Integer, db.ForeignKey('post.id'), primary_key=True)
 )
 
-# 帖子点赞/踩关联表
+# 帖子投票关联表
 post_votes = db.Table('post_votes',
     db.Column('user_id', db.Integer, db.ForeignKey('user.id'), primary_key=True),
-    db.Column('post_id', db.Integer, db.ForeignKey('post.id'), primary_key=True),
+    db.Column('post_id', db.String(36), db.ForeignKey('post.id'), primary_key=True),  # 修改为String类型
     db.Column('vote_type', db.Integer)  # 1: 赞, -1: 踩
 )
 
-# 评论点赞/踩关联表
+# 评论投票关联表
 comment_votes = db.Table('comment_votes',
     db.Column('user_id', db.Integer, db.ForeignKey('user.id'), primary_key=True),
     db.Column('comment_id', db.Integer, db.ForeignKey('comment.id'), primary_key=True),

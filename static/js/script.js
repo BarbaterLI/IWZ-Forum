@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const prefersDarkScheme = window.matchMedia('(prefers-color-scheme: dark)');
         const currentTheme = localStorage.getItem('theme');
         
+        // 检查当前主题并设置图标
         if (currentTheme === 'dark' || (!currentTheme && prefersDarkScheme.matches)) {
             document.body.classList.add('dark-mode');
             themeIcon.classList.remove('fa-moon');
@@ -90,4 +91,59 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
+    
+    // 添加平滑滚动到顶部功能
+    const scrollToTopBtn = document.createElement('button');
+    scrollToTopBtn.innerHTML = '<i class="fas fa-arrow-up"></i>';
+    scrollToTopBtn.id = 'scrollToTopBtn';
+    scrollToTopBtn.title = '回到顶部';
+    document.body.appendChild(scrollToTopBtn);
+    
+    // 监听滚动事件以显示/隐藏按钮
+    window.addEventListener('scroll', function() {
+        if (window.pageYOffset > 300) {
+            scrollToTopBtn.style.display = 'block';
+        } else {
+            scrollToTopBtn.style.display = 'none';
+        }
+    });
+    
+    // 点击按钮滚动到顶部
+    scrollToTopBtn.addEventListener('click', function() {
+        window.scrollTo({
+            top: 0,
+            behavior: 'smooth'
+        });
+    });
+    
+    // 初始化回到顶部按钮样式
+    scrollToTopBtn.style.cssText = `
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        background: var(--primary-color);
+        color: white;
+        border: none;
+        box-shadow: 0 4px 12px rgba(67, 97, 238, 0.3);
+        cursor: pointer;
+        display: none;
+        z-index: 1000;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.2rem;
+        transition: all 0.3s ease;
+    `;
+    
+    scrollToTopBtn.addEventListener('mouseenter', function() {
+        this.style.transform = 'scale(1.1)';
+        this.style.boxShadow = '0 6px 16px rgba(67, 97, 238, 0.4)';
+    });
+    
+    scrollToTopBtn.addEventListener('mouseleave', function() {
+        this.style.transform = 'scale(1)';
+        this.style.boxShadow = '0 4px 12px rgba(67, 97, 238, 0.3)';
+    });
 });
