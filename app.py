@@ -10,11 +10,11 @@ def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
     
-    # 配置安全设置
+    # 配置安全设置（从配置文件读取）
     app.config.update(
-        SESSION_COOKIE_SECURE=True,  # 设置安全cookie
-        SESSION_COOKIE_HTTPONLY=True,
-        SESSION_COOKIE_SAMESITE='Lax'
+        SESSION_COOKIE_SECURE=app.config.get('SESSION_COOKIE_SECURE', True),
+        SESSION_COOKIE_HTTPONLY=app.config.get('SESSION_COOKIE_HTTPONLY', True),
+        SESSION_COOKIE_SAMESITE=app.config.get('SESSION_COOKIE_SAMESITE', 'Lax')
     )
     
     # 初始化扩展
@@ -62,10 +62,8 @@ def create_app():
         
         # 获取用户ID（如果已登录）
         user_id = None
-        if hasattr(request, 'user') and request.user:
-            user_id = request.user.id
-        elif hasattr(g, 'user_id'):
-            user_id = g.user_id
+        if current_user.is_authenticated:
+            user_id = current_user.id
         
         # 创建请求日志记录
         log_entry = RequestLog(
@@ -93,8 +91,6 @@ def create_app():
             print(f"[EXTREME LOG] 响应状态: {response.status_code}")
             print(f"[EXTREME LOG] 响应时间: {response_time:.2f}ms")
             print(f"[EXTREME LOG] 响应头: {dict(response.headers)}")
-            if response.is_json:
-                print(f"[EXTREME LOG] JSON响应: {response.get_json()}")
             print("=" * 80)
         
         return response

@@ -8,3 +8,10 @@ class Config:
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16MB max file size
     WTF_CSRF_ENABLED = True
     WTF_CSRF_TIME_LIMIT = None
+    # 安全配置
+    SESSION_COOKIE_SECURE = True  # 在生产环境中使用HTTPS时启用
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = 'Lax'
+    # 调试模式配置
+    DEBUG = os.environ.get('FLASK_DEBUG', 'False').lower() == 'true'
+    DEBUG_EXTREME_LOGGING = os.environ.get('DEBUG_EXTREME_LOGGING', 'False').lower() == 'true'

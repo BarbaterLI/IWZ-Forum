@@ -132,6 +132,12 @@ def create_post():
                 flash('请选择版块')
                 return redirect(url_for('main.create_post'))
             
+            # 验证分类ID是否存在
+            category = Category.query.get(category_id)
+            if not category:
+                flash('选择的版块不存在')
+                return redirect(url_for('main.create_post'))
+            
             # 处理Markdown内容
             # 允许的HTML标签
             allowed_tags = ['p', 'br', 'strong', 'em', 'u', 'ol', 'ul', 'li', 'a', 'img', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'code', 'pre']
@@ -162,18 +168,19 @@ def create_post():
                             flash('文件大小不能超过10MB')
                             return redirect(url_for('main.create_post'))
                         
-                        # 保存文件
-                        filename = secure_filename(file.filename)
+                        # 生成唯一文件名避免冲突
+                        file_ext = os.path.splitext(secure_filename(file.filename))[1]
+                        unique_filename = f"{post.id}{file_ext}"
                         upload_folder = current_app.config.get('UPLOAD_FOLDER', os.path.join(current_app.root_path, 'uploads'))
                         if not os.path.exists(upload_folder):
                             os.makedirs(upload_folder)
                         
-                        file_path = os.path.join(upload_folder, filename)
+                        file_path = os.path.join(upload_folder, unique_filename)
                         file.save(file_path)
                         
                         # 保存文件信息到数据库
                         attachment = Attachment(
-                            filename=filename,
+                            filename=unique_filename,
                             file_path=file_path,
                             file_size=file_length,
                             file_type=file.content_type or 'unknown',
@@ -192,6 +199,10 @@ def create_post():
             
             flash('帖子发布成功')
             return redirect(url_for('main.post_detail', post_id=post.id))
+        except ValueError:
+            db.session.rollback()
+            flash('无效的分类ID')
+            return redirect(url_for('main.create_post'))
         except Exception as e:
             db.session.rollback()
             flash(f'发帖失败: {str(e)}')

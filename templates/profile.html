@@ -1,136 +1,230 @@
 {% extends "base.html" %}
 
-{% block title %}个人中心 - 论坛系统{% endblock %}
+{% block title %}个人中心 - IWZ-Forum{% endblock %}
 
 {% block content %}
-<div class="row">
-    <!-- 用户基本信息 -->
-    <div class="col-md-4">
-        <div class="post-card text-center">
+<div class="container">
+    <div class="profile-header">
+        <div class="position-relative mb-3">
             {% if current_user.avatar and current_user.avatar != 'default.jpg' %}
-                <img src="{{ url_for('static', filename='uploads/' + current_user.avatar) }}" alt="{{ current_user.username }}" class="user-avatar mb-3">
+                <img src="{{ url_for('static', filename='uploads/' + current_user.avatar) }}" alt="{{ current_user.username }}" class="user-avatar-lg">
             {% else %}
-                <img src="{{ url_for('static', filename='images/default-avatar.svg') }}" alt="默认头像" class="user-avatar mb-3">
+                <img src="{{ url_for('static', filename='images/default-avatar.svg') }}" alt="{{ current_user.username }}" class="user-avatar-lg">
             {% endif %}
-            <h3 class="mt-3">{{ current_user.username }}</h3>
-            <p class="text-muted">{{ current_user.email }}</p>
-            <p><small class="text-muted">注册时间: {{ current_user.created_at.strftime('%Y-%m-%d') }}</small></p>
-            <p>{{ current_user.bio or '暂无个人简介' }}</p>
-            <div class="d-grid gap-2">
-                <a href="{{ url_for('main.edit_profile') }}" class="btn btn-primary">
-                    <i class="fas fa-user-edit me-1"></i>编辑资料
-                </a>
-                <a href="{{ url_for('main.user_detail', user_id=current_user.id) }}" class="btn btn-outline-secondary">
-                    <i class="fas fa-eye me-1"></i>查看公开资料
-                </a>
-            </div>
+            <a href="{{ url_for('main.edit_profile') }}" class="btn btn-primary btn-sm position-absolute bottom-0 end-0 rounded-circle">
+                <i class="fas fa-edit"></i>
+            </a>
         </div>
-        
-        <!-- 统计信息 -->
-        <div class="post-card mt-4">
-            <h4 class="mb-3"><i class="fas fa-chart-bar me-2"></i>统计信息</h4>
-            <div class="row text-center">
-                <div class="col-6 mb-3">
-                    <div class="stat-number">{{ current_user.posts.count() }}</div>
-                    <div class="stat-label">帖子数</div>
+        <h3>{{ current_user.username }}</h3>
+        <p class="text-muted">{{ current_user.email }}</p>
+        <p class="text-muted">{{ current_user.bio or '暂无个人简介' }}</p>
+        <p><small class="text-muted">注册时间: {{ current_user.created_at.strftime('%Y-%m-%d') }}</small></p>
+        <div class="d-flex gap-3 justify-content-center">
+            <a href="{{ url_for('advanced.followers') }}" class="text-decoration-none">
+                <div class="profile-stat">
+                    <div class="profile-stat-value">{{ current_user.followers.count() }}</div>
+                    <div class="profile-stat-label">粉丝</div>
                 </div>
-                <div class="col-6 mb-3">
-                    <div class="stat-number">{{ current_user.comments.count() }}</div>
-                    <div class="stat-label">回复数</div>
+            </a>
+            <a href="{{ url_for('advanced.following') }}" class="text-decoration-none">
+                <div class="profile-stat">
+                    <div class="profile-stat-value">{{ current_user.following.count() }}</div>
+                    <div class="profile-stat-label">关注</div>
                 </div>
-                <div class="col-6">
-                    <div class="stat-number">{{ current_user.get_upvotes_received() }}</div>
-                    <div class="stat-label">收到赞</div>
-                </div>
-                <div class="col-6">
-                    <div class="stat-number">{{ current_user.followers.count() }}</div>
-                    <div class="stat-label">粉丝数</div>
-                </div>
+            </a>
+            <div class="profile-stat">
+                <div class="profile-stat-value">{{ current_user.posts.count() }}</div>
+                <div class="profile-stat-label">帖子</div>
+            </div>
+            <div class="profile-stat">
+                <div class="profile-stat-value">{{ current_user.comments.count() }}</div>
+                <div class="profile-stat-label">回复</div>
             </div>
         </div>
     </div>
-    
-    <!-- 主要内容区域 -->
-    <div class="col-md-8">
-        <!-- 快捷操作 -->
-        <div class="post-card mb-4">
-            <h3><i class="fas fa-bolt me-2"></i>快捷操作</h3>
-            <div class="row">
-                <div class="col-md-6 mb-3">
-                    <a href="{{ url_for('main.create_post') }}" class="btn btn-outline-primary w-100">
-                        <i class="fas fa-plus-circle me-1"></i> 发表新帖
-                    </a>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <!-- 最近发表的帖子 -->
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0"><i class="fas fa-file-alt me-2 text-primary"></i>最近发表的帖子</h4>
+                    <a href="{{ url_for('main.create_post') }}" class="btn btn-primary btn-sm">发帖</a>
                 </div>
-                <div class="col-md-6 mb-3">
-                    <a href="{{ url_for('advanced.create_vote') }}" class="btn btn-outline-success w-100">
-                        <i class="fas fa-vote-yea me-1"></i> 发起投票
-                    </a>
+                <div class="card-body">
+                    {% set recent_posts = current_user.posts|sort(attribute='created_at', reverse=True)|list %}
+                    {% for post in recent_posts[:5] %}
+                    <div class="post-item mb-3">
+                        <div class="d-flex">
+                            <div class="flex-grow-1">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <h5 class="post-title mb-1">
+                                            <a href="{{ url_for('main.post_detail', post_id=post.id) }}">{{ post.title }}</a>
+                                        </h5>
+                                        <div class="post-meta">
+                                            <span><i class="fas fa-clock"></i> {{ post.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                                            <span><i class="fas fa-folder"></i> <a href="{{ url_for('main.category_detail', category_id=post.category.id) }}" class="category-badge">{{ post.category.name }}</a></span>
+                                        </div>
+                                    </div>
+                                    {% if post.is_essence %}
+                                    <span class="badge bg-warning text-dark">精华</span>
+                                    {% endif %}
+                                </div>
+                                <div class="post-content mt-2">
+                                    {{ post.get_content_preview(100) }}
+                                </div>
+                                <div class="post-stats d-flex justify-content-between align-items-center mt-2">
+                                    <div class="d-flex gap-3">
+                                        <span><i class="fas fa-eye"></i> {{ post.view_count }}</span>
+                                        <span><i class="fas fa-comment"></i> {{ post.comments.count() }}</span>
+                                        <span><i class="fas fa-thumbs-up"></i> {{ post.get_vote_count()[0] }}</span>
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        <a href="{{ url_for('main.edit_post', post_id=post.id) }}" class="btn btn-outline-primary btn-sm">编辑</a>
+                                        <a href="{{ url_for('main.post_detail', post_id=post.id) }}" class="btn btn-outline-secondary btn-sm">查看</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-file-alt fa-2x text-muted mb-3"></i>
+                        <p class="text-muted">您还没有发表过帖子</p>
+                        <a href="{{ url_for('main.create_post') }}" class="btn btn-primary">发布第一篇帖子</a>
+                    </div>
+                    {% endfor %}
                 </div>
-                <div class="col-md-6 mb-3">
-                    <a href="{{ url_for('advanced.post_stats') }}" class="btn btn-outline-info w-100">
-                        <i class="fas fa-chart-line me-1"></i> 发帖统计
-                    </a>
+            </div>
+            
+            <!-- 最近的回复 -->
+            <div class="card">
+                <div class="card-header">
+                    <h4 class="mb-0"><i class="fas fa-comments me-2 text-success"></i>最近的回复</h4>
                 </div>
-                <div class="col-md-6 mb-3">
-                    <a href="{{ url_for('advanced.interactions') }}" class="btn btn-outline-warning w-100">
-                        <i class="fas fa-history me-1"></i> 互动历史
-                    </a>
+                <div class="card-body">
+                    {% set recent_comments = current_user.comments|sort(attribute='created_at', reverse=True)|list %}
+                    {% for comment in recent_comments[:5] %}
+                    <div class="comment mb-3">
+                        <div class="comment-content">
+                            {{ comment.get_content_preview(100) }}
+                        </div>
+                        <div class="comment-actions mt-2">
+                            <small class="text-muted">
+                                回复于 <a href="{{ url_for('main.post_detail', post_id=comment.post.id) }}" class="text-decoration-none">{{ comment.post.title }}</a>
+                                <span class="ms-2">{{ comment.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                            </small>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-comments fa-2x text-muted mb-3"></i>
+                        <p class="text-muted">您还没有发表过回复</p>
+                    </div>
+                    {% endfor %}
                 </div>
             </div>
         </div>
         
-        <!-- 最近活动 -->
-        <div class="post-card">
-            <h3><i class="fas fa-history me-2"></i>最近活动</h3>
-            
-            <!-- 最近发表的帖子 -->
-            <div class="mb-4">
-                <h5 class="border-bottom pb-2"><i class="fas fa-file-alt me-2 text-primary"></i>最近发表的帖子</h5>
-                {% set recent_posts = current_user.posts|sort(attribute='created_at', reverse=True)|list %}
-                {% for post in recent_posts[:3] %}
-                <div class="post-card mb-3">
-                    <h6><a href="{{ url_for('main.post_detail', post_id=post.id) }}" class="text-decoration-none">{{ post.title }}</a></h6>
-                    <div class="post-meta">
-                        <i class="fas fa-clock"></i> {{ post.created_at.strftime('%Y-%m-%d %H:%M') }} 
-                        <i class="fas fa-folder ms-3"></i> {{ post.category.name }}
-                        <i class="fas fa-eye ms-3"></i> {{ post.view_count }} 浏览
-                        <i class="fas fa-comment ms-3"></i> {{ post.comments.count() }} 回复
-                    </div>
-                    {% if current_user.is_authenticated %}
-                    <div class="mt-2">
-                        {% set upvotes, downvotes = post.get_vote_count() %}
-                        <span class="badge bg-success"><i class="fas fa-thumbs-up me-1"></i> {{ upvotes }}</span>
-                        <span class="badge bg-danger"><i class="fas fa-thumbs-down me-1"></i> {{ downvotes }}</span>
-                    </div>
-                    {% endif %}
-                    <div class="post-content mt-2">
-                        {{ post.get_content_preview(100) }}
+        <div class="col-lg-4">
+            <!-- 快捷操作 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5><i class="fas fa-bolt me-2"></i>快捷操作</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-2">
+                            <a href="{{ url_for('main.create_post') }}" class="btn btn-outline-primary w-100">
+                                <i class="fas fa-plus-circle me-1"></i> 发帖
+                            </a>
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <a href="{{ url_for('advanced.create_vote') }}" class="btn btn-outline-success w-100">
+                                <i class="fas fa-vote-yea me-1"></i> 投票
+                            </a>
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <a href="{{ url_for('advanced.post_stats') }}" class="btn btn-outline-info w-100">
+                                <i class="fas fa-chart-line me-1"></i> 统计
+                            </a>
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <a href="{{ url_for('advanced.interactions') }}" class="btn btn-outline-warning w-100">
+                                <i class="fas fa-history me-1"></i> 互动
+                            </a>
+                        </div>
                     </div>
                 </div>
-                {% else %}
-                <div class="post-card text-center">
-                    <p class="text-muted mb-0">您还没有发表过帖子</p>
-                </div>
-                {% endfor %}
             </div>
             
-            <!-- 最近的回复 -->
-            <div>
-                <h5 class="border-bottom pb-2"><i class="fas fa-comments me-2 text-success"></i>最近的回复</h5>
-                {% set recent_comments = current_user.comments|sort(attribute='created_at', reverse=True)|list %}
-                {% for comment in recent_comments[:3] %}
-                <div class="post-card mb-3">
-                    <p class="mb-2">{{ comment.get_content_preview(100) }}</p>
-                    <div class="post-meta">
-                        回复于 <a href="{{ url_for('main.post_detail', post_id=comment.post.id) }}" class="text-decoration-none">{{ comment.post.title }}</a>
-                        <span class="ms-3">{{ comment.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+            <!-- 统计信息 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5><i class="fas fa-chart-bar me-2"></i>统计信息</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-6 mb-3">
+                            <div class="profile-stat-value">{{ current_user.posts.count() }}</div>
+                            <div class="profile-stat-label">帖子数</div>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <div class="profile-stat-value">{{ current_user.comments.count() }}</div>
+                            <div class="profile-stat-label">回复数</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="profile-stat-value">{{ current_user.get_upvotes_received() }}</div>
+                            <div class="profile-stat-label">收到赞</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="profile-stat-value">{{ current_user.followers.count() }}</div>
+                            <div class="profile-stat-label">粉丝数</div>
+                        </div>
                     </div>
                 </div>
-                {% else %}
-                <div class="post-card text-center">
-                    <p class="text-muted mb-0">您还没有发表过回复</p>
+            </div>
+            
+            <!-- 账户设置 -->
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-cog me-2"></i>账户设置</h5>
                 </div>
-                {% endfor %}
+                <div class="card-body">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item">
+                            <a href="{{ url_for('main.edit_profile') }}" class="text-decoration-none d-flex justify-content-between align-items-center">
+                                <span><i class="fas fa-user me-2"></i>编辑资料</span>
+                                <i class="fas fa-chevron-right"></i>
+                            </a>
+                        </li>
+                        <li class="list-group-item">
+                            <a href="{{ url_for('main.change_password') }}" class="text-decoration-none d-flex justify-content-between align-items-center">
+                                <span><i class="fas fa-lock me-2"></i>修改密码</span>
+                                <i class="fas fa-chevron-right"></i>
+                            </a>
+                        </li>
+                        <li class="list-group-item">
+                            <a href="{{ url_for('advanced.favorites') }}" class="text-decoration-none d-flex justify-content-between align-items-center">
+                                <span><i class="fas fa-heart me-2"></i>我的收藏</span>
+                                <i class="fas fa-chevron-right"></i>
+                            </a>
+                        </li>
+                        <li class="list-group-item">
+                            <a href="{{ url_for('advanced.messages') }}" class="text-decoration-none d-flex justify-content-between align-items-center">
+                                <span><i class="fas fa-envelope me-2"></i>私信</span>
+                                <i class="fas fa-chevron-right"></i>
+                            </a>
+                        </li>
+                        <li class="list-group-item">
+                            <a href="{{ url_for('main.user_detail', user_id=current_user.id) }}" class="text-decoration-none d-flex justify-content-between align-items-center">
+                                <span><i class="fas fa-eye me-2"></i>查看公开资料</span>
+                                <i class="fas fa-chevron-right"></i>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
             </div>
         </div>
     </div>

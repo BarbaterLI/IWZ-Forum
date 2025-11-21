@@ -1,216 +1,217 @@
 {% extends "base.html" %}
 
-{% block title %}{{ post.title }} - 论坛系统{% endblock %}
+{% block title %}{{ post.title }} - IWZ-Forum{% endblock %}
 
 {% block content %}
-<div class="row">
-    <div class="col-lg-8">
-        <!-- 帖子内容 -->
-        <div class="post-card mb-4">
-            <div class="d-flex justify-content-between align-items-start mb-3">
-                <h1 class="post-title">{{ post.title }}</h1>
-                {% if post.is_essence %}
-                <span class="badge bg-warning text-dark">精华</span>
+<div class="container">
+    <div class="row">
+        <div class="col-lg-8">
+            <!-- 帖子详情 -->
+            <div class="post-item">
+                <div class="post-header d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <h1 class="post-title">{{ post.title }}</h1>
+                        <div class="post-meta">
+                            <span><i class="fas fa-user"></i> 作者: {{ post.author.username }}</span>
+                            <span><i class="fas fa-clock"></i> 发布: {{ post.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                            <span><i class="fas fa-folder"></i> 分类: <a href="{{ url_for('main.category_detail', category_id=post.category.id) }}" class="category-badge">{{ post.category.name }}</a></span>
+                        </div>
+                    </div>
+                    {% if post.is_essence %}
+                    <span class="badge bg-warning text-dark">精华</span>
+                    {% endif %}
+                </div>
+                
+                <div class="post-content mb-4">
+                    {{ post.get_content_html()|safe }}
+                </div>
+                
+                <div class="post-stats d-flex flex-wrap gap-3">
+                    <span><i class="fas fa-eye"></i> 阅读: {{ post.view_count }}</span>
+                    <span><i class="fas fa-comment"></i> 评论: {{ post.comments.count() }}</span>
+                    {% if current_user.is_authenticated %}
+                    <div class="d-flex gap-2">
+                        {% set vote_counts = post.get_vote_count() %}
+                        <form method="POST" action="{{ url_for('advanced.vote', entity_type='post', entity_id=post.id, vote_type=1) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                            <button type="submit" class="btn {% if current_user.get_post_vote(post) == 1 %}btn-success{% else %}btn-outline-success{% endif %}">
+                                <i class="fas fa-thumbs-up me-1"></i> 赞 ({{ vote_counts[0] }})
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ url_for('advanced.vote', entity_type='post', entity_id=post.id, vote_type=-1) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                            <button type="submit" class="btn {% if current_user.get_post_vote(post) == -1 %}btn-danger{% else %}btn-outline-danger{% endif %}">
+                                <i class="fas fa-thumbs-down me-1"></i> 踩 ({{ vote_counts[1] }})
+                            </button>
+                        </form>
+                    </div>
+                    {% else %}
+                    <span><i class="fas fa-thumbs-up"></i> 赞: {{ vote_counts[0] if 'vote_counts' in locals() else post.get_vote_count()[0] }}</span>
+                    <span><i class="fas fa-thumbs-down"></i> 踩: {{ vote_counts[1] if 'vote_counts' in locals() else post.get_vote_count()[1] }}</span>
+                    {% endif %}
+                </div>
+                
+                <!-- 附件显示 -->
+                {% if post.attachments.count() > 0 %}
+                <div class="mt-4 pt-3 border-top">
+                    <h6><i class="fas fa-paperclip me-1"></i>附件 ({{ post.attachments.count() }})</h6>
+                    <div class="row g-2">
+                        {% for attachment in post.attachments %}
+                        <div class="col-md-6">
+                            <div class="attachment-item d-flex align-items-center p-2 border rounded">
+                                <i class="fas fa-file me-2 text-primary"></i>
+                                <div class="flex-grow-1">
+                                    <a href="{{ url_for('main.download_attachment', attachment_id=attachment.id) }}" target="_blank" class="text-decoration-none">{{ attachment.filename }}</a>
+                                    <div class="small text-muted">{{ "%.2f"|format(attachment.file_size/1024) }} KB</div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
                 {% endif %}
+                
+                <!-- 操作按钮 -->
+                <div class="mt-4 pt-3 border-top d-flex gap-2">
+                    {% if current_user == post.author or current_user.is_admin %}
+                    <a href="{{ url_for('main.edit_post', post_id=post.id) }}" class="btn btn-outline-primary btn-sm">编辑</a>
+                    <a href="{{ url_for('main.delete_post', post_id=post.id) }}" class="btn btn-outline-danger btn-sm" onclick="return confirm('确定要删除这个帖子吗？')">删除</a>
+                    {% endif %}
+                    <!-- 举报按钮 -->
+                    {% if current_user.is_authenticated %}
+                    <button type="button" class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#reportModal" data-type="post" data-id="{{ post.id }}">
+                        <i class="fas fa-flag me-1"></i> 举报
+                    </button>
+                    {% endif %}
+                </div>
             </div>
             
-            <div class="d-flex align-items-center mb-3">
-                {% if post.author.avatar and post.author.avatar != 'default.jpg' %}
-                    <img src="{{ url_for('static', filename='uploads/' + post.author.avatar) }}" alt="{{ post.author.username }}" class="user-avatar-sm me-2">
-                {% else %}
-                    <img src="{{ url_for('static', filename='images/default-avatar.svg') }}" alt="{{ post.author.username }}" class="user-avatar-sm me-2">
-                {% endif %}
-                <div>
-                    <a href="{{ url_for('main.user_detail', user_id=post.author.id) }}" class="text-decoration-none fw-bold">{{ post.author.username }}</a>
-                    <div class="small text-muted">
-                        <i class="fas fa-clock me-1"></i>{{ post.created_at.strftime('%Y-%m-%d %H:%M') }}
-                        <i class="fas fa-folder ms-2 me-1"></i><a href="{{ url_for('main.category_detail', category_id=post.category.id) }}" class="text-decoration-none">{{ post.category.name }}</a>
-                        <i class="fas fa-eye ms-2 me-1"></i>{{ post.view_count }} 浏览
+            <!-- 评论区域 -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h4>评论 ({{ post.comments.count() }})</h4>
+                </div>
+                <div class="card-body">
+                    {% if current_user.is_authenticated %}
+                    <form method="POST" action="{{ url_for('main.add_comment', post_id=post.id) }}" class="mb-4">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                        <div class="mb-3">
+                            <textarea class="form-control" name="content" rows="4" placeholder="写下你的评论..." required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary">发表评论</button>
+                    </form>
+                    {% else %}
+                    <div class="alert alert-info">
+                        <a href="{{ url_for('main.login') }}">登录</a>后可以发表评论
+                    </div>
+                    {% endif %}
+                    
+                    <!-- 评论列表 -->
+                    <div class="comments-list">
+                        {% for comment in post.comments %}
+                        <div class="comment">
+                            <div class="comment-header">
+                                {% if comment.author.avatar and comment.author.avatar != 'default.jpg' %}
+                                    <img src="{{ url_for('static', filename='uploads/' + comment.author.avatar) }}" alt="{{ comment.author.username }}" class="user-avatar-sm">
+                                {% else %}
+                                    <img src="{{ url_for('static', filename='images/default-avatar.svg') }}" alt="{{ comment.author.username }}" class="user-avatar-sm">
+                                {% endif %}
+                                <div>
+                                    <strong><a href="{{ url_for('main.user_detail', user_id=comment.author.id) }}" class="text-decoration-none">{{ comment.author.username }}</a></strong>
+                                    <small class="text-muted">{{ comment.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                </div>
+                            </div>
+                            <div class="comment-content">
+                                {{ comment.get_content_html()|safe }}
+                            </div>
+                            <div class="comment-actions">
+                                {% if current_user.is_authenticated %}
+                                {% set comment_vote_counts = comment.get_vote_count() %}
+                                <form method="POST" action="{{ url_for('advanced.vote', entity_type='comment', entity_id=comment.id, vote_type=1) }}" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                                    <button type="submit" class="btn {% if current_user.get_comment_vote(comment) == 1 %}btn-success{% else %}btn-outline-success{% endif %} btn-sm">
+                                        <i class="fas fa-thumbs-up"></i> {{ comment_vote_counts[0] }}
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ url_for('advanced.vote', entity_type='comment', entity_id=comment.id, vote_type=-1) }}" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                                    <button type="submit" class="btn {% if current_user.get_comment_vote(comment) == -1 %}btn-danger{% else %}btn-outline-danger{% endif %} btn-sm">
+                                        <i class="fas fa-thumbs-down"></i> {{ comment_vote_counts[1] }}
+                                    </button>
+                                </form>
+                                <a href="#"><i class="fas fa-reply"></i> 回复</a>
+                                {% endif %}
+                                {% if current_user == comment.author or current_user.is_admin %}
+                                <a href="{{ url_for('advanced.edit_comment', comment_id=comment.id) }}" class="text-primary"><i class="fas fa-edit"></i> 编辑</a>
+                                <a href="{{ url_for('main.delete_comment', comment_id=comment.id) }}" class="text-danger" onclick="return confirm('确定要删除这个评论吗？')"><i class="fas fa-trash"></i> 删除</a>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
                     </div>
                 </div>
             </div>
-            
-            <div class="post-content mt-4">
-                {{ post.get_content_html()|safe }}
-            </div>
-            
-            <!-- 点赞/踩功能 -->
-            {% if current_user.is_authenticated %}
-            <div class="mt-4 pt-3 border-top">
-                <div class="d-flex align-items-center">
-                    {% set vote_counts = post.get_vote_count() %}
-                    <form method="POST" action="{{ url_for('advanced.vote', entity_type='post', entity_id=post.id, vote_type=1) }}" class="me-3">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                        <button type="submit" class="btn btn-sm {% if current_user.get_post_vote(post) == 1 %}btn-success{% else %}btn-outline-success{% endif %}">
-                            <i class="fas fa-thumbs-up me-1"></i> 赞 ({{ vote_counts[0] }})
-                        </button>
-                    </form>
-                    <form method="POST" action="{{ url_for('advanced.vote', entity_type='post', entity_id=post.id, vote_type=-1) }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                        <button type="submit" class="btn btn-sm {% if current_user.get_post_vote(post) == -1 %}btn-danger{% else %}btn-outline-danger{% endif %}">
-                            <i class="fas fa-thumbs-down me-1"></i> 踩 ({{ vote_counts[1] }})
-                        </button>
-                    </form>
-                    <!-- 举报按钮 -->
-                    <button type="button" class="btn btn-sm btn-outline-warning ms-3" data-bs-toggle="modal" data-bs-target="#reportModal" data-type="post" data-id="{{ post.id }}">
-                        <i class="fas fa-flag me-1"></i> 举报
-                    </button>
+        </div>
+        
+        <div class="col-lg-4">
+            <!-- 侧边栏 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5>帖子信息</h5>
+                </div>
+                <div class="card-body">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            回复数
+                            <span class="badge bg-primary rounded-pill">{{ post.comments.count() }}</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            浏览数
+                            <span class="badge bg-secondary rounded-pill">{{ post.view_count }}</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            发布时间
+                            <span>{{ post.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            最后更新
+                            <span>{{ post.updated_at.strftime('%Y-%m-%d %H:%M') if post.updated_at else post.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                        </li>
+                    </ul>
                 </div>
             </div>
-            {% endif %}
             
-            <!-- 附件显示 -->
-            {% if post.attachments.count() > 0 %}
-            <div class="mt-4 pt-3 border-top">
-                <h6><i class="fas fa-paperclip me-1"></i>附件 ({{ post.attachments.count() }})</h6>
-                <div class="row g-2">
-                    {% for attachment in post.attachments %}
-                    <div class="col-md-6">
-                        <div class="attachment-item d-flex align-items-center">
-                            <i class="fas fa-file me-2 text-primary"></i>
-                            <div class="flex-grow-1">
-                                <a href="{{ url_for('main.download_attachment', attachment_id=attachment.id) }}" target="_blank" class="text-decoration-none">{{ attachment.filename }}</a>
-                                <div class="small text-muted">{{ "%.2f"|format(attachment.file_size/1024) }} KB</div>
-                            </div>
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5>作者信息</h5>
+                </div>
+                <div class="card-body text-center">
+                    {% if post.author.avatar and post.author.avatar != 'default.jpg' %}
+                        <img src="{{ url_for('static', filename='uploads/' + post.author.avatar) }}" alt="{{ post.author.username }}" class="user-avatar-lg mb-3">
+                    {% else %}
+                        <img src="{{ url_for('static', filename='images/default-avatar.svg') }}" alt="{{ post.author.username }}" class="user-avatar-lg mb-3">
+                    {% endif %}
+                    <h5>{{ post.author.username }}</h5>
+                    <p class="text-muted">{{ post.author.bio or '暂无个人简介' }}</p>
+                    <a href="{{ url_for('main.user_detail', user_id=post.author.id) }}" class="btn btn-outline-primary btn-sm">查看资料</a>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <h5>相关帖子</h5>
+                </div>
+                <div class="card-body">
+                    {% for related_post in related_posts %}
+                    <div class="d-flex mb-3">
+                        <img src="{{ url_for('static', filename='images/default-avatar.svg') }}" alt="{{ related_post.author.username }}" class="user-avatar-sm me-2">
+                        <div class="flex-grow-1">
+                            <a href="{{ url_for('main.post_detail', post_id=related_post.id) }}" class="d-block">{{ related_post.title|truncate(30) }}</a>
+                            <small class="text-muted">{{ related_post.created_at.strftime('%m-%d') }}</small>
                         </div>
                     </div>
                     {% endfor %}
                 </div>
-            </div>
-            {% endif %}
-        </div>
-
-        <!-- 回复列表 -->
-        <h3 class="mt-5 mb-4">{{ post.comments.count() }} 条回复</h3>
-        {% for comment in post.comments %}
-        <div class="post-card mb-3">
-            <div class="d-flex">
-                {% if comment.author.avatar and comment.author.avatar != 'default.jpg' %}
-                    <img src="{{ url_for('static', filename='uploads/' + comment.author.avatar) }}" alt="{{ comment.author.username }}" class="user-avatar-sm me-3">
-                {% else %}
-                    <img src="{{ url_for('static', filename='images/default-avatar.png') }}" alt="{{ comment.author.username }}" class="user-avatar-sm me-3">
-                {% endif %}
-                <div class="flex-grow-1">
-                    <div class="d-flex justify-content-between">
-                        <h6 class="mb-1">
-                            <a href="{{ url_for('main.user_detail', user_id=comment.author.id) }}" class="text-decoration-none">{{ comment.author.username }}</a>
-                        </h6>
-                        <small class="text-muted">{{ comment.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
-                    </div>
-                    <div class="mt-2">
-                        {{ comment.get_content_html()|safe }}
-                    </div>
-                    <!-- 评论操作 -->
-                    {% if current_user.is_authenticated %}
-                    <div class="mt-2">
-                        <div class="d-flex align-items-center">
-                            {% set comment_vote_counts = comment.get_vote_count() %}
-                            <form method="POST" action="{{ url_for('advanced.vote', entity_type='comment', entity_id=comment.id, vote_type=1) }}" class="me-2">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                                <button type="submit" class="btn btn-sm {% if current_user.get_comment_vote(comment) == 1 %}btn-success{% else %}btn-outline-success{% endif %}">
-                                    <i class="fas fa-thumbs-up me-1"></i> {{ comment_vote_counts[0] }}
-                                </button>
-                            </form>
-                            <form method="POST" action="{{ url_for('advanced.vote', entity_type='comment', entity_id=comment.id, vote_type=-1) }}" class="me-3">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                                <button type="submit" class="btn btn-sm {% if current_user.get_comment_vote(comment) == -1 %}btn-danger{% else %}btn-outline-danger{% endif %}">
-                                    <i class="fas fa-thumbs-down me-1"></i> {{ comment_vote_counts[1] }}
-                                </button>
-                            </form>
-                            <!-- 评论举报按钮 -->
-                            <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#reportModal" data-type="comment" data-id="{{ comment.id }}">
-                                <i class="fas fa-flag me-1"></i> 举报
-                            </button>
-                            <!-- 编辑评论按钮 -->
-                            {% if current_user.id == comment.author.id or current_user.is_admin %}
-                            <a href="{{ url_for('advanced.edit_comment', comment_id=comment.id) }}" class="btn btn-sm btn-outline-primary ms-2">
-                                <i class="fas fa-edit me-1"></i> 编辑
-                            </a>
-                            {% endif %}
-                        </div>
-                    </div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-        {% endfor %}
-
-        <!-- 回复表单 -->
-        {% if current_user.is_authenticated %}
-        <div class="post-card mt-4">
-            <h4 class="mb-3">发表回复</h4>
-            <form method="POST" action="{{ url_for('main.add_comment', post_id=post.id) }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                <div class="mb-3">
-                    <textarea class="form-control" name="content" rows="4" placeholder="请输入您的回复..." required></textarea>
-                </div>
-                <div class="d-grid">
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fas fa-paper-plane me-1"></i>提交回复
-                    </button>
-                </div>
-            </form>
-        </div>
-        {% else %}
-        <div class="post-card mt-4 text-center">
-            <i class="fas fa-sign-in-alt fa-2x text-muted mb-3"></i>
-            <p class="mb-0">请<a href="{{ url_for('main.login') }}" class="text-decoration-none">登录</a>后发表回复</p>
-        </div>
-        {% endif %}
-    </div>
-    
-    <div class="col-lg-4">
-        <!-- 帖子信息 -->
-        <div class="post-card mb-4">
-            <h4 class="mb-3"><i class="fas fa-info-circle me-2 text-info"></i>帖子信息</h4>
-            <ul class="list-group list-group-flush">
-                <li class="list-group-item d-flex justify-content-between align-items-center">
-                    回复数
-                    <span class="badge bg-primary rounded-pill">{{ post.comments.count() }}</span>
-                </li>
-                <li class="list-group-item d-flex justify-content-between align-items-center">
-                    浏览数
-                    <span class="badge bg-secondary rounded-pill">{{ post.view_count }}</span>
-                </li>
-                <li class="list-group-item d-flex justify-content-between align-items-center">
-                    发布时间
-                    <span>{{ post.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
-                </li>
-                <li class="list-group-item d-flex justify-content-between align-items-center">
-                    最后更新
-                    <span>{{ post.updated_at.strftime('%Y-%m-%d %H:%M') if post.updated_at else post.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
-                </li>
-            </ul>
-        </div>
-        
-        <!-- 作者信息 -->
-        <div class="post-card mb-4">
-            <h4 class="mb-3"><i class="fas fa-user me-2 text-primary"></i>作者信息</h4>
-            <div class="text-center">
-                {% if post.author.avatar and post.author.avatar != 'default.jpg' %}
-                    <img src="{{ url_for('static', filename='uploads/' + post.author.avatar) }}" alt="{{ post.author.username }}" class="user-avatar mb-3">
-                {% else %}
-                    <img src="{{ url_for('static', filename='images/default-avatar.svg') }}" alt="{{ post.author.username }}" class="user-avatar mb-3">
-                {% endif %}
-                <h5>{{ post.author.username }}</h5>
-                <p class="text-muted">{{ post.author.bio or '暂无个人简介' }}</p>
-                <a href="{{ url_for('main.user_detail', user_id=post.author.id) }}" class="btn btn-outline-primary btn-sm">查看资料</a>
-            </div>
-        </div>
-        
-<!-- 相关帖子 -->
-        <div class="post-card">
-            <h4 class="mb-3"><i class="fas fa-link me-2 text-success"></i>相关帖子</h4>
-            <div class="list-group">
-                {% for related_post in related_posts %}
-                <a href="{{ url_for('main.post_detail', post_id=related_post.id) }}" class="list-group-item list-group-item-action">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="text-truncate" style="max-width: 70%;">{{ related_post.title }}</span>
-                        <span class="badge bg-secondary">{{ related_post.comments.count() }}</span>
-                    </div>
-                    <small class="text-muted">{{ related_post.created_at.strftime('%Y-%m-%d') }}</small>
-                </a>
-                {% endfor %}
             </div>
         </div>
     </div>

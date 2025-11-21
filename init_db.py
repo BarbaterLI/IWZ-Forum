@@ -1,7 +1,6 @@
 from app import create_app
 from extensions import db
-from models import User, Category, Post, Comment, Tag, Attachment
-import uuid
+from models import User, Category, Post, Comment, Tag, Attachment, Message, Report, Vote, RequestLog
 
 def init_database():
     app = create_app()
